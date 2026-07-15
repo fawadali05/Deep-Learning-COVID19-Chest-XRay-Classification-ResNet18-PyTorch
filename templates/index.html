@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COVID-19 X-Ray Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- ============================================================ -->
+    <!--  NAVBAR                                                    -->
+    <!-- ============================================================ -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <span class="nav-icon">🫁</span>
+                <span class="nav-title">X-Ray COVID Detector</span>
+            </div>
+            <div class="nav-links">
+                <a href="#upload">Upload</a>
+                <a href="#about">About</a>
+                <a href="#how-it-works">How It Works</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ============================================================ -->
+    <!--  HERO SECTION                                              -->
+    <!-- ============================================================ -->
+    <section class="hero">
+        <div class="hero-content">
+            <h1 class="hero-title">
+                Detect COVID-19 from
+                <span class="gradient-text">Chest X-Rays</span>
+            </h1>
+            <p class="hero-subtitle">
+                Upload a chest X-ray image and our deep learning model (ResNet-18)
+                will classify it as <strong>Normal</strong>, <strong>Viral Pneumonia</strong>,
+                or <strong>COVID-19</strong> — with Grad-CAM heatmaps so you can see
+                <em>exactly</em> where the model is looking.
+            </p>
+            <div class="hero-badges">
+                <span class="badge">🖥️ ResNet-18</span>
+                <span class="badge">🎯 92%+ Accuracy</span>
+                <span class="badge">🔍 Grad-CAM</span>
+                <span class="badge">🧠 PyTorch</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!--  UPLOAD SECTION                                            -->
+    <!-- ============================================================ -->
+    <section class="upload-section" id="upload">
+        <div class="container">
+            <h2 class="section-title">📤 Upload a Chest X-Ray</h2>
+            <p class="section-desc">
+                Supported formats: PNG, JPG, JPEG. Max file size: 16 MB.
+            </p>
+
+            <!-- Upload Box -->
+            <div class="upload-box" id="uploadBox">
+                <div class="upload-icon">🖼️</div>
+                <p class="upload-text">Drag &amp; drop your X-ray here, or click to browse</p>
+                <p class="upload-hint">PNG / JPG / JPEG — up to 16 MB</p>
+                <input type="file" id="fileInput" accept="image/png,image/jpeg,image/jpg" hidden>
+                <button class="btn btn-outline" id="browseBtn">Browse Files</button>
+            </div>
+
+            <!-- Loading spinner -->
+            <div class="loader" id="loader" style="display:none;">
+                <div class="spinner"></div>
+                <p>Analyzing X-ray image...</p>
+            </div>
+
+            <!-- Error message -->
+            <div class="alert alert-error" id="errorBox" style="display:none;">
+                <span class="alert-icon">⚠️</span>
+                <span id="errorMsg"></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!--  RESULTS SECTION                                           -->
+    <!-- ============================================================ -->
+    <section class="results-section" id="results" style="display:none;">
+        <div class="container">
+
+            <!-- Prediction Banner -->
+            <div class="prediction-banner" id="predBanner">
+                <h2 class="pred-heading">Prediction Result</h2>
+                <div class="pred-class" id="predClass">—</div>
+                <div class="pred-confidence" id="predConf">Confidence: —</div>
+            </div>
+
+            <!-- Two images side by side -->
+            <div class="image-grid">
+                <div class="image-card">
+                    <h3>📷 Original X-Ray</h3>
+                    <div class="image-wrapper">
+                        <img id="imgOriginal" src="" alt="Original X-Ray">
+                    </div>
+                </div>
+                <div class="image-card">
+                    <h3>🔥 Grad-CAM Heatmap</h3>
+                    <div class="image-wrapper">
+                        <img id="imgGradCAM" src="" alt="Grad-CAM Overlay">
+                    </div>
+                    <p class="image-note">
+                        Red = high activation (model focused here)<br>
+                        Blue = low activation
+                    </p>
+                </div>
+            </div>
+
+            <!-- Bar chart for probabilities -->
+            <div class="probs-card">
+                <h3>📊 Confidence Scores (per class)</h3>
+                <div class="bar-chart" id="barChart">
+                    {% for cls in classes %}
+                    <div class="bar-row">
+                        <span class="bar-label">{{ cls }}</span>
+                        <div class="bar-track">
+                            <div class="bar-fill" id="bar-{{ loop.index0 }}"></div>
+                        </div>
+                        <span class="bar-percent" id="barPct-{{ loop.index0 }}">0%</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Try another button -->
+            <div class="text-center" style="margin-top:30px;">
+                <button class="btn btn-primary" onclick="resetAll()">🔄 Try Another X-Ray</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!--  ABOUT SECTION                                             -->
+    <!-- ============================================================ -->
+    <section class="about-section" id="about">
+        <div class="container">
+            <h2 class="section-title">ℹ️ About This Project</h2>
+            <div class="about-grid">
+                <div class="about-card">
+                    <div class="about-card-icon">🧠</div>
+                    <h3>ResNet-18 Backbone</h3>
+                    <p>
+                        Uses a ResNet-18 pretrained on ImageNet, fine-tuned on the
+                        COVID-19 Radiography Database. Transfer learning lets us achieve
+                        high accuracy even with a limited medical dataset.
+                    </p>
+                </div>
+                <div class="about-card">
+                    <div class="about-card-icon">🔍</div>
+                    <h3>Grad-CAM Explainability</h3>
+                    <p>
+                        Gradient-weighted Class Activation Mapping shows which lung
+                        regions influenced the model's decision — critical for building
+                        trust in medical AI systems.
+                    </p>
+                </div>
+                <div class="about-card">
+                    <div class="about-card-icon">⚡</div>
+                    <h3>3-Class Classification</h3>
+                    <p>
+                        Distinguishes between <strong>Normal</strong> lungs,
+                        <strong>Viral Pneumonia</strong> (non-COVID), and
+                        <strong>COVID-19</strong> — a clinically meaningful triage setup.
+                    </p>
+                </div>
+            </div>
+            <div class="disclaimer">
+                <strong>⚕️ Medical Disclaimer:</strong> This is a research/educational
+                tool. It is <em>not</em> a substitute for professional medical diagnosis.
+                All predictions should be verified by a qualified radiologist.
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!--  HOW IT WORKS                                              -->
+    <!-- ============================================================ -->
+    <section class="how-section" id="how-it-works">
+        <div class="container">
+            <h2 class="section-title">⚙️ How It Works</h2>
+            <div class="steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h4>Upload X-Ray</h4>
+                    <p>You upload a chest X-ray image (PNG/JPG).</p>
+                </div>
+                <div class="step-arrow">→</div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h4>Preprocessing</h4>
+                    <p>Image is resized to 224×224 and normalized using ImageNet stats.</p>
+                </div>
+                <div class="step-arrow">→</div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h4>ResNet-18 Inference</h4>
+                    <p>The fine-tuned model predicts one of 3 classes with confidence scores.</p>
+                </div>
+                <div class="step-arrow">→</div>
+                <div class="step">
+                    <div class="step-number">4</div>
+                    <h4>Grad-CAM</h4>
+                    <p>A heatmap is generated showing where the model focused its attention.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!--  FOOTER                                                    -->
+    <!-- ============================================================ -->
+    <footer class="footer">
+        <div class="container">
+            <p>Built with ❤️ using PyTorch &amp; Flask | Academic Project — Not for Clinical Use</p>
+        </div>
+    </footer>
+
+    <!-- ============================================================ -->
+    <!--  SCRIPTS                                                   -->
+    <!-- ============================================================ -->
+    <script>
+        // ---------- DOM refs ----------
+        const uploadBox    = document.getElementById("uploadBox");
+        const fileInput    = document.getElementById("fileInput");
+        const browseBtn    = document.getElementById("browseBtn");
+        const loader       = document.getElementById("loader");
+        const errorBox     = document.getElementById("errorBox");
+        const errorMsg     = document.getElementById("errorMsg");
+        const resultsSec   = document.getElementById("results");
+        const predClass    = document.getElementById("predClass");
+        const predConf     = document.getElementById("predConf");
+        const predBanner   = document.getElementById("predBanner");
+        const imgOriginal  = document.getElementById("imgOriginal");
+        const imgGradCAM   = document.getElementById("imgGradCAM");
+
+        // ---------- Upload triggers ----------
+        uploadBox.addEventListener("click", () => fileInput.click());
+        browseBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+
+        // Drag & drop styling
+        uploadBox.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            uploadBox.classList.add("dragover");
+        });
+        uploadBox.addEventListener("dragleave", () => {
+            uploadBox.classList.remove("dragover");
+        });
+        uploadBox.addEventListener("drop", (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove("dragover");
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener("change", () => {
+            if (fileInput.files.length > 0) {
+                handleFile(fileInput.files[0]);
+            }
+        });
+
+        // ---------- Handle file ----------
+        function handleFile(file) {
+            // Validate type
+            const validTypes = ["image/png", "image/jpeg", "image/jpg"];
+            if (!validTypes.includes(file.type)) {
+                showError("Invalid file type. Please upload a PNG or JPG image.");
+                return;
+            }
+            if (file.size > 16 * 1024 * 1024) {
+                showError("File too large. Max size is 16 MB.");
+                return;
+            }
+
+            hideError();
+            showLoader();
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            fetch("/predict", {
+                method: "POST",
+                body: formData,
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideLoader();
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showResults(data);
+                }
+            })
+            .catch(err => {
+                hideLoader();
+                showError("Network error: " + err.message);
+            });
+        }
+
+        // ---------- Show results ----------
+        function showResults(data) {
+            // Prediction banner
+            const cls = data.prediction;
+            let bannerClass = "";
+            if (cls === "Normal") bannerClass = "banner-normal";
+            else if (cls === "Viral Pneumonia") bannerClass = "banner-viral";
+            else bannerClass = "banner-covid";
+
+            predBanner.className = "prediction-banner " + bannerClass;
+            predClass.textContent = cls;
+            predConf.textContent = "Confidence: " + data.confidence + "%";
+
+            // Images
+            imgOriginal.src = "data:image/png;base64," + data.image_original;
+            imgGradCAM.src  = "data:image/png;base64," + data.image_gradcam;
+
+            // Bar chart
+            const probs = data.probabilities;
+            for (let i = 0; i < 3; i++) {
+                const fill = document.getElementById("bar-" + i);
+                const pct  = document.getElementById("barPct-" + i);
+                if (fill && pct) {
+                    const val = probs[Object.keys(probs)[i]];
+                    fill.style.width = val + "%";
+                    pct.textContent = val + "%";
+                }
+            }
+
+            resultsSec.style.display = "block";
+            resultsSec.scrollIntoView({ behavior: "smooth" });
+        }
+
+        // ---------- Reset ----------
+        function resetAll() {
+            resultsSec.style.display = "none";
+            fileInput.value = "";
+            imgOriginal.src = "";
+            imgGradCAM.src = "";
+            predClass.textContent = "—";
+            predConf.textContent = "Confidence: —";
+            predBanner.className = "prediction-banner";
+            for (let i = 0; i < 3; i++) {
+                const fill = document.getElementById("bar-" + i);
+                const pct  = document.getElementById("barPct-" + i);
+                if (fill) fill.style.width = "0%";
+                if (pct) pct.textContent = "0%";
+            }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        // ---------- Helpers ----------
+        function showLoader() {
+            loader.style.display = "flex";
+            resultsSec.style.display = "none";
+        }
+        function hideLoader() {
+            loader.style.display = "none";
+        }
+        function showError(msg) {
+            errorBox.style.display = "flex";
+            errorMsg.textContent = msg;
+        }
+        function hideError() {
+            errorBox.style.display = "none";
+        }
+    </script>
+
+</body>
+</html>
